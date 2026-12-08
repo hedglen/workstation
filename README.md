@@ -151,6 +151,20 @@ Restart mpv and press **Ctrl+F8** during playback to enable/disable enhanced ups
 
 ## Maintenance
 
+`maintenance/update.ps1` is the update entry point for the WinGet packages in
+`apps.json`. Run `workstation-update` from the PowerShell profile to preview
+the exact package IDs and source. Use `workstation-update -Upgrade` to apply
+applicable updates. The script skips packages with no applicable update and
+reports packages WinGet cannot match on this machine. `-ContinueOnError`
+allows the remaining packages to be checked after a genuine failure.
+
+Use Patch My PC for inventory or approved software outside this baseline,
+and UniGetUI for inventory and separately managed sources such as Scoop.
+Leave automatic updates for WinGet baseline packages to the curated
+workflow. Windows Update, Microsoft Store and vendor channels still own
+their respective OS, Store, driver and manual exceptions. Review PowerShell's
+installer channel before upgrading it on a machine with both MSI and MSIX.
+
 Update your canonical local checkout with:
 
 ```powershell

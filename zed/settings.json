@@ -95,5 +95,5 @@
     "diagnostics": false,
     "metrics": false,
   },
-  "session": { "trust_all_worktrees": true },
+  "session": { "trust_all_worktrees": false },
 }

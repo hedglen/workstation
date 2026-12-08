@@ -1,21 +1,43 @@
-# Preview-first Workstation maintenance.
+# Preview-first updates for the Workstation WinGet baseline.
 [CmdletBinding()]
 param([switch]$Upgrade, [switch]$ContinueOnError)
+
 $ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $false
 $root = Split-Path $PSScriptRoot -Parent
-$manifest = Get-Content (Join-Path $root 'apps.json') -Raw | ConvertFrom-Json
-if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { throw 'WinGet is required.' }
+$manifest = Get-Content -LiteralPath (Join-Path $root 'apps.json') -Raw | ConvertFrom-Json
+
+if ($Upgrade) {
+    $winget = Get-Command winget -CommandType Application -ErrorAction SilentlyContinue
+    if (-not $winget) { throw 'WinGet is required to apply updates.' }
+}
+
 $failed = @()
-foreach ($app in $manifest.winget) {
+:packages foreach ($app in $manifest.winget) {
+    $wingetArguments = @(
+        'upgrade', '--id', $app.id, '--exact', '--source', 'winget',
+        '--accept-source-agreements', '--accept-package-agreements', '--disable-interactivity'
+    )
     if (-not $Upgrade) {
-        Write-Host "[PREVIEW] winget upgrade --id $($app.id) --exact"
+        Write-Host "[PREVIEW] winget $($wingetArguments -join ' ')"
         continue
     }
-    & winget upgrade --id $app.id --exact --source winget --accept-source-agreements --accept-package-agreements --disable-interactivity
-    if ($LASTEXITCODE -ne 0) {
-        $failed += "$($app.name): exit $LASTEXITCODE (may be up-to-date, not installed, or failed)"
-        if (-not $ContinueOnError) { break }
+
+    & $winget.Source @wingetArguments
+    $result = $LASTEXITCODE
+    switch ($result) {
+        0          { }
+        0x8A15002B { Write-Host "[SKIP] $($app.name): no applicable update." }
+        0x8A150014 { Write-Warning "$($app.name): WinGet found no matching installed package." }
+        default    {
+            $failed += "$($app.name): WinGet exit $result (0x$($result.ToString('X8')))."
+            if (-not $ContinueOnError) { break packages }
+        }
     }
 }
+
 if (-not $Upgrade) { Write-Host 'Preview only. Run with -Upgrade to attempt upgrades.' }
-if ($failed.Count) { $failed | ForEach-Object { Write-Warning $_ }; exit 1 }
+if ($failed.Count) {
+    $failed | ForEach-Object { Write-Warning $_ }
+    exit 1
+}

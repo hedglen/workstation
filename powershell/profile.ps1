@@ -1,8 +1,28 @@
 # Workstation PowerShell 7 profile. Installed as an independent user-profile copy.
 # No dot-sourcing from Git; no dependency on where the repository is checked out.
 $workstationTheme = Join-Path $PSScriptRoot 'Workstation\hedglab.omp.json'
-if ((Get-Command oh-my-posh -ErrorAction SilentlyContinue) -and (Test-Path -LiteralPath $workstationTheme)) {
-    oh-my-posh init pwsh --config $workstationTheme | Invoke-Expression
+$workstationPosh = Get-Command oh-my-posh -CommandType Application -ErrorAction SilentlyContinue
+if ($workstationPosh -and (Test-Path -LiteralPath $workstationTheme -PathType Leaf)) {
+    $workstationPreviousPrompt = (Get-Item -LiteralPath Function:\prompt).ScriptBlock
+    try {
+        $workstationPoshInit = & {
+            # An execution alias can resolve even when this shell cannot launch it.
+            $ErrorActionPreference = 'Stop'
+            $PSNativeCommandUseErrorActionPreference = $false
+            $initOutput = & $workstationPosh.Source init pwsh --config $workstationTheme 2>$null
+            if ($LASTEXITCODE -eq 0) {
+                $initOutput -join [Environment]::NewLine
+            }
+        }
+        if (-not [string]::IsNullOrWhiteSpace($workstationPoshInit)) {
+            Invoke-Expression -Command $workstationPoshInit -ErrorAction Stop
+        }
+    } catch {
+        if ($workstationPreviousPrompt -and (Get-Item -LiteralPath Function:\prompt).ScriptBlock -ne $workstationPreviousPrompt) {
+            Set-Item -LiteralPath Function:\prompt -Value $workstationPreviousPrompt
+        }
+        Write-Verbose 'Oh My Posh initialization failed. Using the existing prompt.'
+    }
 }
 $env:EDITOR = 'zed'
 
@@ -40,4 +60,6 @@ function workstation-update {
     $repo = Get-WorkstationRoot
     if ($repo) { & (Join-Path $repo 'maintenance\update.ps1') @args }
 }
-Write-Host 'Update WinGet apps: winget upgrade --all' -ForegroundColor DarkGray
+function dl {
+    & yt-dlp @args
+}
