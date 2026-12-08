@@ -3,55 +3,96 @@
 param(
     [switch]$Validate,
     [switch]$Install,
-    [switch]$ContinueOnError
+    [switch]$ContinueOnError,
+    [switch]$IncludeOptional
 )
+
 $ErrorActionPreference = 'Stop'
 if ($Validate -and $Install) { throw 'Choose either -Validate or -Install.' }
-$manifestPath = Join-Path $PSScriptRoot 'apps.json'
-if (-not (Test-Path -LiteralPath $manifestPath)) { throw "Missing manifest: $manifestPath" }
-$manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
-if ($manifest.schemaVersion -ne 2) { throw 'Expected manifest schemaVersion 2.' }
-if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { throw 'WinGet unavailable. Install Microsoft App Installer first.' }
+. (Join-Path $PSScriptRoot 'scripts/winget.ps1')
+$manifest = Read-WorkstationManifest -Path (Join-Path $PSScriptRoot 'apps.json')
 $mode = if ($Install) { 'INSTALL' } elseif ($Validate) { 'VALIDATE' } else { 'PREVIEW' }
 Write-Host "Workstation | $mode" -ForegroundColor Cyan
+
+$winget = $null
+$completed = 0
+$alreadyInstalled = 0
 $failed = [System.Collections.Generic.List[string]]::new()
-$completed = [System.Collections.Generic.List[string]]::new()
-$alreadyInstalled = [System.Collections.Generic.List[string]]::new()
 foreach ($package in $manifest.winget) {
-    $id = [string]$package.id
-    $name = [string]$package.name
-    if ($id -notmatch '^[A-Za-z0-9][A-Za-z0-9.+_-]*$') {
-        $failed.Add("$name : invalid package ID")
-        if (-not $ContinueOnError) { break }
+    $id = $package.id
+    $label = "$($package.name) ($id)"
+    if (!$Validate) {
+        if ($package.management -eq 'manual') {
+            Write-Host "[MANUAL] $label. See README.md."
+            continue
+        }
+        if ($package.optional -and !$IncludeOptional) {
+            Write-Host "[OPTIONAL] $label. Use -IncludeOptional to select it."
+            continue
+        }
+        if (!$Install) {
+            Write-Host "[PREVIEW] $label"
+            continue
+        }
+    }
+
+    if (!$winget) { $winget = Get-WorkstationWinGet }
+    $query = @('--id', $id, '--exact', '--source', 'winget', '--accept-source-agreements', '--disable-interactivity')
+    if ($Validate) {
+        $result = Invoke-WorkstationWinGet -Executable $winget -Arguments (@('show') + $query)
+        $operation = 'catalog validation'
+    } else {
+        $result = Invoke-WorkstationWinGet -Executable $winget -Arguments (@('list') + $query)
+        $operation = 'installed-package check'
+        if ($result.Status -eq 'Succeeded') {
+            # Redirected WinGet output is a table. Confirm a whole ID column before accepting a match.
+            $idColumn = '(?m)^.+?[ \t]{2,}' + [regex]::Escape($id) + '[ \t]{2,}\S'
+            if (($result.Output -join "`n") -match $idColumn) {
+                $alreadyInstalled++
+                Write-Host "[ALREADY INSTALLED] $label"
+                continue
+            }
+            $failed.Add("$label - WinGet list succeeded without an exact installed-package row. Installation skipped.")
+            if (!$ContinueOnError) { break }
+            continue
+        }
+        if ($result.Status -eq 'NoMatch') {
+            # Recheck installed state at action time to avoid upgrading an app installed after list.
+            $result = Invoke-WorkstationWinGet -Executable $winget -Arguments (
+                @('install') + $query + @('--accept-package-agreements', '--no-upgrade')
+            )
+            $operation = 'installation'
+        }
+    }
+
+    if ($result.Status -eq 'Succeeded') {
+        $completed++
+        $status = if ($Validate) { 'VALID' } else { 'INSTALLED' }
+        Write-Host "[$status] $label" -ForegroundColor Green
+        if ($Install) { $result.Output | ForEach-Object { Write-Host $_ } }
         continue
     }
-    if (-not ($Validate -or $Install)) { Write-Host "[PREVIEW] $name ($id)"; continue }
-    Write-Host "[CHECK] $name ($id)" -ForegroundColor Cyan
-    & winget show --id $id --exact --source winget --accept-source-agreements *> $null
-    if ($LASTEXITCODE -ne 0) {
-        $failed.Add("$name ($id): not found in winget")
-        if (-not $ContinueOnError) { break }
+    if ($operation -eq 'installation' -and $result.Status -eq 'AlreadyInstalled') {
+        $alreadyInstalled++
+        Write-Host "[ALREADY INSTALLED] $label"
         continue
     }
-    if ($Validate) { $completed.Add($name); Write-Host "[VALID] $name" -ForegroundColor Green; continue }
-    # Use the installed package ID, without restricting the list to one source.
-    $installedOutput = (& winget list --id $id --exact --accept-source-agreements 2>&1 | Out-String)
-    if ($LASTEXITCODE -eq 0 -and $installedOutput -match [regex]::Escape($id)) {
-        $alreadyInstalled.Add($name)
-        Write-Host "[SKIP] $name already installed"
-        continue
+
+    if ($result.Status -in 'NoMatch', 'CatalogMissing') {
+        $reason = "Package ID or manifest missing from the WinGet catalog ($($result.Detail))"
+    } else {
+        $reason = Format-WorkstationWinGetFailure -Result $result -Operation $operation
     }
-    & winget install --id $id --exact --source winget --accept-package-agreements --accept-source-agreements --disable-interactivity
-    if ($LASTEXITCODE -eq 0) { $completed.Add($name); Write-Host "[OK] $name" -ForegroundColor Green }
-    else {
-        $failed.Add("$name ($id): installer exit code $LASTEXITCODE")
-        if (-not $ContinueOnError) { break }
-    }
+    $failed.Add("$label - $reason")
+    $result.Output | Select-Object -Last 5 | ForEach-Object { Write-Host $_ }
+    if (!$ContinueOnError -or $result.Status -in 'LaunchFailed', 'SourceFailure') { break }
 }
-Write-Host "Summary: $($completed.Count) successes; $($alreadyInstalled.Count) already installed; $($failed.Count) failures."
-if (-not ($Validate -or $Install)) { Write-Host 'Preview only: no changes made.' -ForegroundColor Yellow }
-Write-Host "Pending manual/package review: $($manifest.verifyPackageId -join ', ')"
+
+Write-Host "Summary: $completed successes; $alreadyInstalled already installed; $($failed.Count) failures."
+if (!$Validate -and !$Install) { Write-Host 'Preview only. No changes made.' -ForegroundColor Yellow }
+if ($manifest.verifyPackageId) { Write-Host "Pending manual/package review: $($manifest.verifyPackageId -join ', ')" }
 if ($failed.Count) {
     $failed | ForEach-Object { Write-Warning $_ }
     exit 1
 }
+exit 0

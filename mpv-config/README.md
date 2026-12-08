@@ -7,7 +7,7 @@
 - `gpu-next`, `gpu-api=auto`, `hwdec=auto-safe`. Windows HDR remains enabled in Windows Settings; no HDR switching utility or forced 400-nit target.
 - ModernZ: near-black chrome, vivid purple accent, Fluent icons. thumbfast: 320×180 seek previews.
 - Only a requested local file is opened (`autocreate-playlist=no`). Explicit favorites playlist remains available on Scimitar button 4.
-- Resume per-file viewing position, globally remember volume/mute (maximum 100%).
+- Resume per-file viewing position, globally remember volume/mute (default maximum 200%).
 - English audio preferred, stereo PCM to headphones/DAC; properly flagged forced English subtitles selected automatically, full English subtitles not selected by default.
 - Keyboard, mouse, and 12 Scimitar button assignments, including Num Lock on/off variants.
 
@@ -28,7 +28,7 @@ git -C "$HOME\workstation" pull --ff-only origin master
 & "$HOME\workstation\mpv-config\install-upscaling.ps1" -Install
 ~~~
 
-This updates only the adaptive script and FSRCNNX shader, backing up existing copies. It does not replace mpv.conf, input.conf, ModernZ or runtime state. The adaptive script takes precedence over the legacy Ctrl+F8 binding. Fresh installs include both assets automatically. To revert an existing-install upgrade, close mpv and remove the new adaptive-render.lua script (or restore its prior backup).
+This updates the adaptive script and the verified FSRCNNX shader. The existing preferences, ModernZ and runtime files are kept, and the installer prints the complete previous-config backup. The adaptive script takes precedence over the legacy Ctrl+F8 binding. Fresh installs include both assets.
 
 Use Shift+i or i to inspect playback stats and dropped frames. These are conservative heuristics, not a guarantee of ideal image quality or real-time performance; Windows/GPU playback validation is still required.
 
@@ -49,35 +49,18 @@ The staging script prints a folder path. **Stage is not an active installation**
 mpv --config-dir="C:\path\printed\by\staging" "D:\Media\video.mkv"
 ```
 
-After testing **ModernZ, thumbnails, subtitles, favorites, Scimitar and resume**, confirm the active executable and its configuration location:
+After testing ModernZ, thumbnails, subtitles, favorites, Scimitar controls and resume, close mpv and choose the intended AppData installation.
 
-```powershell
-Get-Command mpv -All | Select-Object Name, Source
-Get-Item "$env:APPDATA\mpv" -Force -ErrorAction SilentlyContinue |
-    Select-Object FullName, LinkType, Target
-Get-ChildItem "$HOME\tools\mpv\portable_config" -Force -ErrorAction SilentlyContinue
-```
-
-**Critical: mpv portable-config precedence.** A `portable_config` directory or junction beside the mpv executable takes priority over `%APPDATA%\mpv`. If a different mpv executable or portable configuration is found, inspect it before proceeding. AppData settings are ignored when the launched executable uses its own portable configuration.
-
-The installer now **warns in Preview and refuses Install** if an executable on PATH has a `portable_config` override. To fix a legacy junction, verify its target and back up anything important, then remove **only the junction**, not the destination directory. In PowerShell, for a *verified* junction `$HOME\tools\mpv\portable_config`, use:
-
-```powershell
-# Only after Get-Item confirms LinkType = Junction and the old target is known.
-cmd /c rmdir "$HOME\tools\mpv\portable_config"
-```
-
-If it's a real directory rather than a junction, **do not** run the junction removal command. Rename/back it up after inspection. Never delete legacy configs recursively as a shortcut.
-
-Once the portable override is resolved, choose to install:
-
-```powershell
+~~~powershell
+.\install.ps1 -Mode Diagnose
 .\install.ps1 -Mode Install
-```
+~~~
 
-This moves an existing `%APPDATA%\mpv` directory to a timestamped backup, installs the new configuration, and copies available favorites, saved volume and watch-later state from that backup. It refuses to replace an AppData junction/symlink or install while detected portable overrides exist.
+When more than one executable is present, use its full path with `-MpvPath`. A `portable_config` beside that executable takes priority over AppData. Select the executable that uses AppData or review the portable config separately. The installer preserves existing portable directories.
 
-**Important:** The installed WinGet build, your current PATH, and the app's active config location should be verified before switching away from your desktop test config. This repository does not automatically touch any active configuration.
+Install checks that the chosen executable launches and verifies asset hashes before changing the active directory. If `%APPDATA%\mpv` exists, the installer clones it, retains `mpv.conf`, `input.conf`, local script options and other files, then swaps the candidate on the same volume. The previous directory is kept as `%APPDATA%\mpv.backup.<timestamp>`. The staged configuration keeps existing subtitle preferences, bindings, favorites, volume and watch-later state. The default template and volume persistence support the 200% maximum.
+
+If an interruption leaves `%APPDATA%\mpv.install-pending`, close mpv and run `-Mode Recover`. It restores the old configuration if activation did not finish, or finishes archiving the original if the candidate was already promoted. Partial staging files are kept for inspection. To roll back a completed deployment, close mpv, move the current directory to a distinct backup and rename the chosen backup directory to `mpv`.
 
 ## Dependencies
 
@@ -87,7 +70,7 @@ Downloaded on staging or installation. ModernZ/thumbfast are pinned to upstream 
 - thumbfast `0f711de3138c9bd6718209d819ac54022c23ded2` (`thumbfast.lua`), https://github.com/po5/thumbfast
 - FSRCNNX 1.1 `FSRCNNX_x2_8-0-4-1.glsl`, https://github.com/igv/FSRCNN-TensorFlow/releases/tag/1.1
 
-They are not copied into Git because the installer obtains them from the maintainers. Internet access is required while staging. The original projects retain their own licenses.
+Stage and Install verify SHA-256 against the pinned bytes. For offline use, pass -AssetRoot with the files under scripts/modernz.lua, fonts/modernz-icons.ttf, scripts/thumbfast.lua, and shaders/FSRCNNX_x2_8-0-4-1.glsl. The same hashes apply to downloaded and local files. -StageDirectory selects a new isolated test location. The upstream projects retain their licenses.
 
 ## Mouse and Scimitar controls
 

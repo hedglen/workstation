@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "description": "Workstation: curated 37 WinGet applications for Windows 11; validate IDs and inspect local installs.",
+  "description": "HEDGLEN Windows 11 baseline of 37 WinGet catalog IDs, including optional Rio and manually serviced PowerShell 7.6 LTS MSI.",
   "winget": [
     {
       "name": "Vivaldi",
@@ -64,11 +64,13 @@
     },
     {
       "name": "Rio",
-      "id": "raphamorim.rio"
+      "id": "raphamorim.rio",
+      "optional": true
     },
     {
-      "name": "PowerShell 7",
-      "id": "Microsoft.PowerShell"
+      "name": "PowerShell 7.6 LTS MSI",
+      "id": "Microsoft.PowerShell",
+      "management": "manual"
     },
     {
       "name": "Oh My Posh",
@@ -153,17 +155,15 @@
   ],
   "verifyPackageId": [],
   "manualOrConfiguration": [
-    "mpv ModernZ: after installing shinchiro.mpv run mpv-config/install.ps1 -Mode Diagnose, -Mode Stage, then -Mode Install. Diagnose old portable_config overrides first.",
+    "PowerShell 7.6 LTS MSI bootstrap and Microsoft Update or approved MSI servicing",
+    "mpv ModernZ and FSRCNNX configuration, verified assets, and local playback-state backup",
+    "WezTerm, Rio, and Zed independent configuration copies",
+    "JetBrainsMono Nerd Font, CaskaydiaCove Nerd Font, and Cascadia Code",
+    "Zed Colored Zed Icons Theme extension (colored-zed-icons-theme)",
+    "NVIDIA graphics driver and NVIDIA App, device-specific Corsair and JDS Labs drivers",
     "Revo Uninstaller Pro Portable",
-    "Directory Opus license",
-    "StartAllBack license",
-    "IDM license",
-    "WezTerm configuration review",
-    "Rio settings review",
-    "PowerShell and Oh My Posh profile review",
-    "pCloud sign-in",
-    "Scrivener license activation",
-    "NVIDIA App: install manually from NVIDIA official website; do not add Chocolatey solely for this"
+    "Directory Opus, StartAllBack, IDM and Scrivener licenses",
+    "Cloud provider and application sign-ins"
   ],
   "optionalNotAutoInstalled": [
     "Roon",

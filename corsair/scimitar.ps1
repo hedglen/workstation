@@ -21,6 +21,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $false
 $WorkstationDir = Split-Path $PSScriptRoot -Parent
 $BackupDir   = Join-Path $PSScriptRoot 'backups'
 $iCUEDir     = "$env:APPDATA\Corsair\CUE5"
@@ -35,6 +36,14 @@ function Write-Step { param([string]$Msg) Write-Host "`n>> $Msg" -ForegroundColo
 function Write-OK   { param([string]$Msg) Write-Host "   OK  $Msg" -ForegroundColor Green }
 function Write-Warn { param([string]$Msg) Write-Host "   !!  $Msg" -ForegroundColor Yellow }
 function Write-Info { param([string]$Msg) Write-Host "   --  $Msg" -ForegroundColor DarkGray }
+
+function Invoke-ScimitarGit {
+    $operation = $args[0]
+    & git -C $WorkstationDir @args
+    if ($LASTEXITCODE -ne 0) {
+        throw "Git $operation failed (exit $LASTEXITCODE)."
+    }
+}
 
 # Source file map: readable name -> iCUE AppData path
 function Get-SourceMap {
@@ -69,11 +78,11 @@ function Resolve-Ref {
     param([string]$RefName)
     # Try as a scimitar/ tag first
     $tagRef = "scimitar/$RefName"
-    $result = git -C $WorkstationDir rev-parse --verify $tagRef 2>$null
-    if ($LASTEXITCODE -eq 0) { return $tagRef }
+    $result = git -C $WorkstationDir rev-parse --verify --end-of-options "${tagRef}^{commit}" 2>$null
+    if ($LASTEXITCODE -eq 0) { return $result }
     # Try as a raw ref (commit sha, HEAD, etc.)
-    $result = git -C $WorkstationDir rev-parse --verify $RefName 2>$null
-    if ($LASTEXITCODE -eq 0) { return $RefName }
+    $result = git -C $WorkstationDir rev-parse --verify --end-of-options "${RefName}^{commit}" 2>$null
+    if ($LASTEXITCODE -eq 0) { return $result }
     Write-Host "  ERROR: ref '$RefName' not found (tried tag 'scimitar/$RefName' and raw ref)." -ForegroundColor Red
     exit 1
 }
@@ -85,26 +94,69 @@ function Resolve-Ref {
 function Invoke-Backup {
     Write-Step "Backing up Scimitar profiles"
 
+    $tag = if ($Name) { "scimitar/$Name" }
+    if ($tag) {
+        Invoke-ScimitarGit check-ref-format "refs/tags/$tag"
+    }
+
+    $parent = Invoke-ScimitarGit rev-parse --verify HEAD
+    $backupFolder = Get-Item -LiteralPath $BackupDir -Force -ErrorAction SilentlyContinue
+    if ($backupFolder -and (!$backupFolder.PSIsContainer -or ($backupFolder.Attributes -band [IO.FileAttributes]::ReparsePoint))) {
+        throw "Backup destination must be an ordinary directory: $BackupDir"
+    }
+
     $map = Get-SourceMap
-    foreach ($entry in $map.GetEnumerator()) {
+    $available = @($map.GetEnumerator() | Where-Object {
+        if (Test-Path -LiteralPath $_.Value -PathType Leaf) { return $true }
+        Write-Warn "$($_.Key) - source not found: $($_.Value)"
+        return $false
+    })
+    if (!$available.Count) {
+        throw 'No Scimitar source files were found.'
+    }
+
+    $paths = @($available | ForEach-Object { "corsair/backups/$($_.Key)" })
+    $tracked = @(Invoke-ScimitarGit ls-files -- @paths)
+    # Preflight all destinations before copying. Reuse matching files from a failed
+    # attempt, while preserving any other edits to managed files.
+    foreach ($entry in $available) {
+        $path = "corsair/backups/$($entry.Key)"
         $dst = Join-Path $BackupDir $entry.Key
-        $src = $entry.Value
-        if (Test-Path $src) {
-            Copy-Item $src $dst -Force
-            Write-OK $entry.Key
-        } else {
-            Write-Warn "$($entry.Key) - source not found: $src"
+        $item = Get-Item -LiteralPath $dst -Force -ErrorAction SilentlyContinue
+        if ($item -and ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint))) {
+            throw "Backup destination must be an ordinary file: $dst"
+        }
+        $status = Invoke-ScimitarGit status --porcelain=v1 --no-renames -- $path
+        if ($status -and $status[0] -ne ' ' -and !$status.StartsWith('??')) {
+            throw "Preserving a staged change to $path. Finish that change before backing up."
+        }
+        if ($status -and (!$item -or
+            (Get-FileHash -LiteralPath $dst).Hash -ne (Get-FileHash -LiteralPath $entry.Value).Hash)) {
+            throw "Preserving a working-tree change to $path. Resolve that change before backing up."
         }
     }
 
-    # Stage only the backups/ subtree
-    git -C $WorkstationDir add "corsair/backups/"
+    if (!$backupFolder) {
+        New-Item -ItemType Directory -Path $BackupDir | Out-Null
+    }
+    foreach ($entry in $available) {
+        Copy-Item -LiteralPath $entry.Value -Destination (Join-Path $BackupDir $entry.Key) -Force
+        Write-Info "Captured $($entry.Key)"
+    }
 
-    $status = git -C $WorkstationDir status --porcelain -- "corsair/backups/" 2>&1
-    if (-not $status) {
-        Write-Host ""
+    # A path-limited commit needs Git to know new paths, but does not need the
+    # actual content of any backup staged in the user's index.
+    $newPaths = @($paths | Where-Object { $_ -notin $tracked })
+    if ($newPaths.Count) {
+        Invoke-ScimitarGit add --intent-to-add -- @newPaths
+    }
+    & git -C $WorkstationDir diff --quiet HEAD -- @paths
+    if ($LASTEXITCODE -eq 0) {
         Write-Info "No changes since last backup."
         return
+    }
+    if ($LASTEXITCODE -ne 1) {
+        throw "Git could not compare the captured profiles (exit $LASTEXITCODE)."
     }
 
     # Build commit message using profile names
@@ -114,23 +166,28 @@ function Invoke-Backup {
     $profileSummary = ($slot1Name, $slot2Name, $slot3Name | Where-Object { $_ }) -join ' / '
     $commitMsg = "chore(corsair): backup scimitar profiles [$profileSummary]"
 
-    git -C $WorkstationDir commit -m $commitMsg
-    $sha = git -C $WorkstationDir rev-parse --short HEAD
-
+    Invoke-ScimitarGit commit --only -m $commitMsg -- @paths
+    $commit = Invoke-ScimitarGit rev-parse --verify HEAD
+    if ((Invoke-ScimitarGit rev-parse --verify "${commit}^") -ne $parent) {
+        throw 'HEAD moved during the backup. Review Git history before applying a tag.'
+    }
+    $sha = Invoke-ScimitarGit rev-parse --short $commit
     Write-OK "Committed as $sha"
 
-    if ($Name) {
-        $tag = "scimitar/$Name"
-        $existing = git -C $WorkstationDir tag -l $tag
-        if ($existing) {
+    if ($tag) {
+        & git -C $WorkstationDir show-ref --verify --quiet "refs/tags/$tag"
+        $tagStatus = $LASTEXITCODE
+        if ($tagStatus -eq 0) {
             $response = Read-Host "   Tag '$tag' already exists. Overwrite? [y/N]"
             if ($response -notmatch '^[Yy]') {
                 Write-Info "Tag skipped."
                 return
             }
-            git -C $WorkstationDir tag -f $tag
+            Invoke-ScimitarGit tag -f -- $tag $commit
+        } elseif ($tagStatus -eq 1) {
+            Invoke-ScimitarGit tag -- $tag $commit
         } else {
-            git -C $WorkstationDir tag $tag
+            throw "Git could not check tag '$tag' (exit $tagStatus)."
         }
         Write-OK "Tagged as '$tag'"
     }
@@ -141,7 +198,7 @@ function Invoke-List {
     Write-Host "  Scimitar profile backups" -ForegroundColor Cyan
     Write-Host ""
 
-    $log = git -C $WorkstationDir log -$n --format="%H %h %as %s" -- "corsair/backups/" 2>&1
+    $log = Invoke-ScimitarGit log "-$n" '--format=%H %h %as %s' -- 'corsair/backups/'
     if (-not $log) {
         Write-Info "No backups found."
         return
@@ -149,9 +206,9 @@ function Invoke-List {
 
     # Get all scimitar/* tags with their commit SHAs
     $tagMap = @{}
-    $tags = git -C $WorkstationDir tag -l "scimitar/*" 2>&1
+    $tags = Invoke-ScimitarGit tag -l "scimitar/*"
     foreach ($tag in $tags) {
-        $sha = git -C $WorkstationDir rev-list -n 1 $tag 2>&1
+        $sha = Invoke-ScimitarGit rev-list -n 1 "refs/tags/$tag"
         if ($sha) { $tagMap[$sha] = $tag -replace '^scimitar/', '' }
     }
 
@@ -177,7 +234,7 @@ function Invoke-List {
 function Invoke-Restore {
     Assert-iCUENotRunning
 
-    $ref = if ($Name) { Resolve-Ref $Name } else { 'HEAD' }
+    $ref = if ($Name) { Resolve-Ref $Name } else { Resolve-Ref 'HEAD' }
 
     Write-Step "Restoring Scimitar profiles from $ref"
 
@@ -190,14 +247,15 @@ function Invoke-Restore {
     )
 
     $map = Get-SourceMap
+    $backupPaths = @(Invoke-ScimitarGit ls-tree -r --name-only $ref -- 'corsair/backups/')
 
     foreach ($file in $files) {
         $gitPath = "corsair/backups/$file"
-        $content = git -C $WorkstationDir show "${ref}:${gitPath}" 2>$null
-        if ($LASTEXITCODE -ne 0 -or -not $content) {
+        if ($gitPath -notin $backupPaths) {
             Write-Info "$file - not found in $ref, skipping"
             continue
         }
+        $content = Invoke-ScimitarGit show "${ref}:${gitPath}"
 
         # Determine destination
         $dst = if ($map[$file]) { $map[$file] } else { $null }

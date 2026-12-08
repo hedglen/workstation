@@ -3,7 +3,7 @@ local act = wezterm.action
 local paths = require 'modules.paths'
 local M = {}
 function M.apply(config)
-  config.default_prog = { 'pwsh.exe', '-NoLogo' }
+  config.default_prog = paths.shell
   config.default_cwd = paths.home
   config.color_schemes = {
     ['Neon Dark (hedg)'] = {
@@ -31,8 +31,8 @@ function M.apply(config)
   config.hide_tab_bar_if_only_one_tab = false
   config.tab_max_width = 32
   config.launch_menu = {
-    { label = 'PowerShell - home', args = { 'pwsh.exe', '-NoLogo' }, cwd = paths.home },
-    { label = 'PowerShell - workstation', args = { 'pwsh.exe', '-NoLogo' }, cwd = paths.workstation },
+    { label = 'PowerShell - home', args = paths.shell, cwd = paths.home },
+    { label = 'PowerShell - workstation', args = paths.shell, cwd = paths.workstation },
   }
   config.keys = {
     { key = 'p', mods = 'CTRL|SHIFT', action = act.ShowLauncherArgs { flags = 'FUZZY|LAUNCH_MENU_ITEMS' } },

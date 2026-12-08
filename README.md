@@ -1,174 +1,96 @@
 # Workstation
 
-A lean, repeatable Windows 11 setup. **One repository, one canonical branch (`master`), one curated 37-app WinGet manifest.** No WSL, no mandatory Scoop, no automatic system debloating.
+Windows 11 configuration for the HEDGLEN workstation. The canonical checkout is `$HOME\workstation` on `master`. [The manifest](apps.json) records 37 exact WinGet catalog IDs. It distinguishes the standard applications, the optional Rio terminal, and the separately serviced PowerShell MSI.
 
-## Fresh Windows installation: do this in order
+## Fresh Windows setup
 
-Use **PowerShell 7** once WinGet and Git are available. Windows PowerShell 5.1 can bootstrap Git, but the configuration scripts target PowerShell 7.
-
-1. Install and update Windows 11, NVIDIA GPU driver and essential hardware drivers. Ensure Microsoft App Installer / WinGet is present.
-2. Install **Git for Windows** and **PowerShell 7** if necessary, then clone **to a single canonical path**:
+1. Bring Windows 11 and Microsoft App Installer up to date. Install the hardware-specific NVIDIA graphics, Corsair iCUE, and [JDS Labs USB audio drivers](https://jdslabs.com/support/) where applicable. Install Git for Windows and the **PowerShell 7.6 LTS MSI** to the standard `Program Files\PowerShell\7` directory. Select the 7.6 LTS MSI explicitly when bootstrapping. Microsoft Update or a manually approved 7.6 MSI update owns this runtime. [Microsoft PowerShell installation guide](https://learn.microsoft.com/en-us/powershell/scripting/install/installing-powershell-on-windows#install-the-msi-package)
+2. Clone the configuration locally and run the preview from PowerShell 7.
 
    ```powershell
    git clone --branch master https://github.com/hedglen/workstation.git "$HOME\workstation"
    Set-Location "$HOME\workstation"
+   .\install.ps1
+   .\install.ps1 -Validate -ContinueOnError
    ```
 
-   If that directory already exists, use `git -C "$HOME\workstation" pull --ff-only origin master` instead. Use one working checkout; do not create configuration junctions or symlinks pointing into it.
-
-3. Check the software manifest, then install only the 37 curated entries:
+3. Review the results before applying package changes. `-Install` applies the standard WinGet entries. Add `-IncludeOptional` to include Rio. Validation checks all catalog IDs. The package scripts report installed matches, catalog or source problems, and installation failures separately. Previews can run without App Installer.
 
    ```powershell
-   .\install.ps1                            # Preview, read-only
-   .\install.ps1 -Validate -ContinueOnError # Check WinGet IDs
-   .\install.ps1 -Install -ContinueOnError  # Perform installs
-   ```
-
-   App installs are opt-in; the repository does not install anything when cloned. WinGet matching may vary with installer type, Store registration or preexisting installs. Inspect results before rerunning.
-
-4. Install the **standalone PowerShell 7 profile and Oh My Posh theme**. These are copied into your user PowerShell folder, not linked to the repository:
-
-   ```powershell
-   .\powershell\install.ps1           # Preview
-   .\powershell\install.ps1 -Install  # Back up old files; copy profile and theme
-   ```
-
-   Start a **new PowerShell 7** window afterward. The installed profile and theme work even when GitHub is unavailable or the repository moves. Optional `dots` / `apps-*` commands expect the canonical `$HOME\workstation` checkout; the prompt itself does not. To apply later profile/theme changes from GitHub, rerun `powershell/install.ps1 -Install` after pulling.
-
-5. **Install independent WezTerm and Zed configurations.** These commands copy files into the application-owned configuration directories. They do not create symlinks or junctions.
-
-   **WezTerm**: from PowerShell 7, after WinGet has installed WezTerm:
-
-   ```powershell
-   $source = "$HOME\workstation\wezterm"
-   $dest = "$HOME\.config\wezterm"
-   if (Test-Path -LiteralPath $dest) {
-       throw "WezTerm config already exists at $dest. Back it up and inspect any junction before replacing it."
-   }
-   New-Item -ItemType Directory -Path "$HOME\.config" -Force | Out-Null
-   Copy-Item -LiteralPath $source -Destination $dest -Recurse -ErrorAction Stop
-   Test-Path "$dest\wezterm.lua"
-   Test-Path "$dest\modules\theme.lua"
-   ```
-
-   A fresh install should show `True` twice. Restart WezTerm; its configuration will work independently of Git. If an existing `$HOME\.config\wezterm` is a **junction**, do not copy over it. Stage the files under a temporary new name, verify them, then remove **only the verified junction** using `cmd /c rmdir` and rename the staged folder, as described below.
-
-   **Zed**: after installing Zed, close the editor before copying. For a fresh PC with no personal Zed settings:
-
-   ```powershell
-   $source = "$HOME\workstation\zed"
-   $dest = "$env:APPDATA\Zed"
-   New-Item -ItemType Directory -Path "$dest\themes" -Force | Out-Null
-   foreach ($name in @('AGENTS.md','keymap.json','settings.json','themes\rio-neon-city.json')) {
-       $target = Join-Path $dest $name
-       if (Test-Path -LiteralPath $target) { throw "Already exists: $target. Back it up before restoring." }
-       Copy-Item -LiteralPath (Join-Path $source $name) -Destination $target -ErrorAction Stop
-   }
-   ```
-
-   These commands refuse to replace existing settings. If a prior install used symbolic links, inspect each with `Get-Item -Force | Select-Object FullName,LinkType,Target`, stage copies from Git separately, and replace **only confirmed symbolic links** while preserving originals and backups. Keep all four installed settings files as normal files.
-
-   **Windows Terminal (optional)**: Windows Terminal is not required when using WezTerm. On a fresh Windows installation, use its built-in settings; no repository link is installed. If recovering settings from an existing workstation, copy a verified `settings.json` into its user `LocalState` folder, never symlink it.
-
-   **Git, Rio, and Corsair iCUE**: Review their individual configuration folders and restore only what you need. Rio is optional as a second terminal; `scripts/rio-doctor.ps1` is read-only unless invoked with `-Apply`. iCUE backups are preserved but are not auto-restored.
-
-6. **Set up mpv as a separate, required configuration step.** WinGet installs the player binary, **not ModernZ or the optional FSRCNNX upscale shader**. For an independent configuration that does not depend on the Git repository:
-
-   ```powershell
-   Set-Location "$HOME\workstation\mpv-config"
-   .\install.ps1 -Mode Diagnose  # Read-only. Checks mpv locations and portable overrides
-   .\install.ps1                 # Preview, no changes
-   .\install.ps1 -Mode Stage     # Downloads an independent Desktop test config
-   ```
-
-   Test with a local video using the path printed by Stage:
-
-   ```powershell
-   mpv --config-dir="C:\path\to\mpv-modernz-test-folder" "D:\path\to\video.mkv"
-   ```
-
-   When ModernZ, thumbnails, subtitles and Scimitar buttons work, and Diagnose finds no legacy `portable_config` beside the mpv executable:
-
-   ```powershell
-   .\install.ps1 -Mode Install   # Backs up old AppData config and activates ModernZ
-   .\install.ps1 -Mode Diagnose  # Confirm executable and configuration paths
-   ```
-
-   **Do not stop after Preview or Stage**: neither makes the normal mpv launch use ModernZ or the optional FSRCNNX shader. The installer refuses to overwrite AppData if a portable override is detected. It preserves local favorites, saved volume, and watch-later state on upgrades. Read [mpv's full troubleshooting guide](mpv-config/README.md) before removing any legacy junction; never delete linked target directories as a shortcut. After installation, **Ctrl+F8** toggles FSRCNNX 2x super-resolution for low-res videos; normal HDR playback remains the default.
-
-7. Check repository integrity and preview application maintenance:
-
-   ```powershell
-   Set-Location "$HOME\workstation"
+   .\install.ps1 -Install -ContinueOnError
    .\scripts\health.ps1
-   .\maintenance\update.ps1           # Preview only
-   # .\maintenance\update.ps1 -Upgrade # Opt-in upgrades
    ```
 
-## Optional upgrade: enhanced 240p–720p mpv playback
+4. Apply the user configuration below, then run health checks again. Keep deployed configuration as ordinary files independent of the checkout.
 
-If this PC already has a working ModernZ installation and you want to add the **Ctrl+F8** FSRCNNX upscale toggle without reinstalling its other settings, run:
+## User configuration
+
+### PowerShell and Git
 
 ```powershell
-git -C "$HOME\workstation" pull --ff-only origin master
-& "$HOME\workstation\mpv-config\install-upscaling.ps1"          # Preview only
-& "$HOME\workstation\mpv-config\install-upscaling.ps1" -Install # Shader and keybinding only
+.\powershell\install.ps1           # Preview
+.\powershell\install.ps1 -Install  # Back up and deploy the profile and prompt theme
 ```
 
-Restart mpv and press **Ctrl+F8** during playback to enable/disable enhanced upscaling. The shader is **off by default**. This is independent from the main app installer and preserves your existing mpv configuration. See [mpv enhancement details](mpv-config/README.md#enhanced-low-resolution-video-optional).
+Open a new PowerShell 7 window to load the deployed files. The profile keeps a plain prompt if Oh My Posh cannot launch. The optional `dots`, `apps-*`, `workstation-update`, and `dl` helpers use the Workstation checkout or the corresponding installed command. An interrupted deployment is recoverable with `powershell/install.ps1 -Recover`. Keep the installer’s backup snapshot until the new profile and theme are verified.
 
-## Software policy
+Set up Git identity on the target machine after reviewing `git/.gitconfig`. The home `.gitconfig` is the default global config. The current workstation has an existing link to the tracked file. Fresh machines can use a reviewed independent copy. Keep sign-in and credential storage with the installed Git credential helper.
 
-- **Curated WinGet applications:** The 37 exact IDs in [apps.json](apps.json) are the rebuild baseline.
-- **Keep as manual/Steam-managed exceptions:** Adobe Creative Cloud and existing Adobe applications, Lossless Scaling, YoloMouse, NVIDIA App, and Revo Uninstaller Pro Portable.
-- **Optional, not automatically installed:** Roon. Existing Scoop command-line tools are under review, not a fresh-PC requirement.
-- **Not in the rebuild:** WSL, Ubuntu, Visual Studio/Cursor/Windsurf toolchains, standalone Python/Node/.NET SDKs, PowerToys, additional media players, and portable mpv overrides.
-- **Do not blindly uninstall:** NVIDIA/Corsair/JDS drivers, Microsoft VC++ and .NET runtimes, Microsoft Store frameworks, Steam games and anti-cheat components.
+### WezTerm, Rio, and Zed
 
-## Configurations
+- **WezTerm is the primary terminal.** On a fresh user profile, copy `wezterm/` to `$HOME\.config\wezterm`. It selects the standard PowerShell MSI when present and falls back to `pwsh.exe` on PATH. The Git tab and Workstation launch menu fall back to the home directory if the checkout is absent. The terminal uses **JetBrainsMono Nerd Font** with Consolas as a fallback.
+- **Rio is the secondary experimental terminal.** Copy the three files from `rio/` to `$env:LOCALAPPDATA\rio` on a new profile. They carry the current palette, pane bindings, JetBrainsMono font, and `rio-cheats` helper. Rio’s configuration editor opens in **Zed**. `scripts/rio-doctor.ps1` previews by default. `-Apply` runs isolated WebGPU trials and prints a suggested setting after visual confirmation.
+- **Zed** uses four portable files under `zed/`, copied to `$env:APPDATA\Zed` with the same relative layout. The theme is `themes/rio-neon-city.json`. Restore **Colored Zed Icons Theme** (`colored-zed-icons-theme`) and **CaskaydiaCove Nerd Font** for the configured terminal and icon appearance. The buffer uses Cascadia Code, with Fira Code and Consolas as fallbacks. Approve worktree trust per project when needed. The configured ACP agents require their own optional authentication.
 
-| Folder | Purpose |
+Back up any existing settings before copying. Inspect a deployed symlink or junction and its target before replacing it with an ordinary file. Rio and Zed use a literal standard MSI path in their configuration. On a custom installation, replace their `program` setting with the verified executable path or `pwsh.exe` when that name resolves to the desired runtime. Codex retains its independent bundled runtime. Install the configured fonts separately for reliable icon glyphs. [Nerd Fonts downloads](https://www.nerdfonts.com/font-downloads)
+
+### mpv and iCUE
+
+```powershell
+.\mpv-config\install.ps1 -Mode Diagnose
+.\mpv-config\install.ps1 -Mode Stage
+```
+
+Stage builds an independent config with verified ModernZ, thumbfast, icon-font, and FSRCNNX assets. Test a local video with the executable from Diagnose and `--config-dir` set to the staged path. Confirm ModernZ, thumbnails, subtitles, resume, Scimitar controls, and **Ctrl+F8** (Auto / Reference) and **Ctrl+F9** (cycle modes) before activating it with `-Mode Install`. Existing `mpv.conf`, `input.conf`, local preferences and playback state are carried forward. The fresh configuration sets the volume ceiling to **200%**. An interrupted install supports `-Mode Recover`. The [mpv guide](mpv-config/README.md) covers backups, offline assets, and the shader-only path.
+
+iCUE/Scimitar backups and restore are explicit, separate operations. Review the [Corsair guide](corsair/README.md) before restoring profiles or creating a backup commit.
+
+## Software ownership
+
+| Owner | Scope |
 | --- | --- |
-| `wezterm/` | Windows-only WezTerm appearance and tabs |
-| `powershell/` and `oh-my-posh/` | Colorful PowerShell 7 prompt and theme; backup-first **independent file copies**, no loader/link |
-| `mpv-config/` | ModernZ, thumbfast, HDR/GPU playback, Scimitar controls and playback scripts |
-| `corsair/` | iCUE/Scimitar profile backups, reviewed/restored manually |
-| `zed/` | Editor preferences |
-| `git/` | Git defaults |
-| `maintenance/` | Preview-first app upgrades |
-| `scripts/` | Health checks and optional diagnostics |
+| Workstation `apps.json` and `maintenance/update.ps1` | Standard WinGet applications. Add `-IncludeOptional` for a reviewed Rio install or upgrade. |
+| Microsoft Update or reviewed Microsoft 7.6 MSI | Authoritative desktop PowerShell. Its manifest entry documents the catalog ID and is reserved for manual servicing. The installed PowerShell MSIX remains in place pending separate review. |
+| Windows Update, Microsoft Store, vendor and Steam channels | Windows and system components, Store-managed registrations, hardware drivers, and games or Steam-managed tools such as Lossless Scaling and YoloMouse. Record any overlapping application owner before scheduling changes. |
+| Patch My PC and UniGetUI | Inventory and manually approved maintenance. Use the owning channel for each package and avoid automatic upgrades from multiple tools. |
+| Manual | Adobe Creative Cloud and existing Adobe apps, NVIDIA App, Revo Uninstaller Pro Portable, application licenses and sign-ins, Nerd Fonts, Zed extensions, and any device-specific setup. |
 
-## Verification and limitations
+Intentional combinations include PotPlayer with mpv, ShareX with Snipaste, and Google Drive, Proton Drive, pCloud, and OneDrive as applicable. Record their individual owners and data locations before adding them to the unattended baseline.
 
-- All 37 manifest IDs previously passed WinGet validation, but a fresh-PC end-to-end install has **not** been tested.
-- mpv ModernZ/thumbfast is working on the current Windows PC. A **fresh-PC build remains untested**.
-- The mpv installer downloads pinned ModernZ/thumbfast assets from their upstream repositories, so network access is required for Stage/Install.
-- Existing local mpv favorites and watch-later state are runtime data, not tracked in Git. Fresh PCs do not inherit them without a separate personal backup.
-- A successful WinGet binary install does not mean app configuration was restored. Check each application individually.
-- The root `install.ps1` only previews, validates, or installs manifest WinGet applications. It does **not** create symlinks/junctions, change PATH, configure PowerShell or mpv, restore Corsair profiles, modify the registry, or run troubleshooting scripts.
-- `powershell/install.ps1 -Install` only copies two files with backups to the current user's PowerShell profile directory. `mpv-config/install.ps1 -Mode Install` independently updates AppData with backup/override checks. Corsair restore and Rio troubleshooting are separate opt-in actions; `scripts/rio-doctor.ps1` is preview-only unless `-Apply` is specified.
-- The personal website lives separately at [hedglen/hedglen.github.io](https://github.com/hedglen/hedglen.github.io). This repository contains only active workstation files and opt-in backups/templates; Git history remains unchanged.
+Existing Scoop tools are a separate, opt-in layer. The current workstation uses tools such as `bat`, `eza`, `fd`, `fzf`, `gh`, `glow`, `jq`, `ripgrep`, and `zoxide`. Record the bucket and tool list from the workstation when reproducing it. Git LFS, OpenSSH and credential helper ownership should be checked against Git for Windows before adding Scoop copies. The Rio quick sheet uses some of these optional commands.
 
-## Maintenance
+### Decisions still open
 
-`maintenance/update.ps1` is the update entry point for the WinGet packages in
-`apps.json`. Run `workstation-update` from the PowerShell profile to preview
-the exact package IDs and source. Use `workstation-update -Upgrade` to apply
-applicable updates. The script skips packages with no applicable update and
-reports packages WinGet cannot match on this machine. `-ContinueOnError`
-allows the remaining packages to be checked after a genuine failure.
+| Live software or dependency | Decision before changing the manifest |
+| --- | --- |
+| WSL, PowerToys, AutoHotkey, Audirvana, development runtimes and SDKs | Decide which are intentional machine-specific tools. AutoHotkey currently serves a real logon shortcut. |
+| Standalone FFmpeg variants, `yt-dlp`, Deno, and app-bundled codecs | Confirm which binary each media workflow uses. Separate command availability from package registration and preserve app-owned copies. |
+| Store and desktop registrations for the same product | Decide which channel owns each application after confirming the active executable and shell integration. |
+| Legacy .NET, VC++ redistributables, Store frameworks, hardware drivers and anti-cheat | Verify owners and dependent software before considering retirement. |
+| Additional portable apps, including Sysinternals, Rufus and fre:ac | Decide which should be portable/manual exceptions and which belong in a baseline. |
 
-Use Patch My PC for inventory or approved software outside this baseline,
-and UniGetUI for inventory and separately managed sources such as Scoop.
-Leave automatic updates for WinGet baseline packages to the curated
-workflow. Windows Update, Microsoft Store and vendor channels still own
-their respective OS, Store, driver and manual exceptions. Review PowerShell's
-installer channel before upgrading it on a machine with both MSI and MSIX.
-
-Update your canonical local checkout with:
+## Maintenance and recovery
 
 ```powershell
-git -C "$HOME\workstation" pull --ff-only origin master
+.\maintenance\update.ps1                           # Preview exact IDs and source
+.\maintenance\update.ps1 -Upgrade                   # Apply reviewed baseline updates
+.\maintenance\update.ps1 -Upgrade -IncludeOptional  # Include Rio
 ```
 
-All setup scripts are designed to be **preview-first**. No registry debloating, forced file associations, automatic driver deletion, or destructive app cleanup.
+`workstation-update` exposes the same workflow from the PowerShell profile. `-ContinueOnError` attempts the remaining apps after an individual failure when the source is usable. The legacy all-package boot task is disabled on the current PC. Review preview results before upgrading and keep the selected versions and source policy in the Workstation history.
+
+Back up favorites, watch-later state, credentials, personal app data and licensing through each application or a separate recovery process. The repository scripts preserve local recovery snapshots but do not replace a device backup. The archive and detached tool directories may contain unique work and require their own review.
+
+WinGet IDs have been checked against the local catalog. The script and recovery paths can be exercised in isolated fixtures. A clean Windows rebuild, interactive GPU rendering, and all vendor license and sign-in flows require separate verification.
+
+The personal website is maintained separately. [HEDGLEN website repository](https://github.com/hedglen/hedglen.github.io)

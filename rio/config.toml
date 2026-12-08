@@ -1,0 +1,189 @@
+# ─────────────────────────────────────────────────────────────
+# RIO // NEON CITY — Windows cyberpunk profile
+# Docs: https://rioterm.com/docs/config
+# Rio hot-reloads this file when it is saved.
+# ─────────────────────────────────────────────────────────────
+
+# Top-level options must stay above every [section].
+padding = [8, 12]
+line-height = 1.12
+hide-mouse-cursor-when-typing = true
+confirm-before-quit = false
+scrollback-history-limit = 100000
+enable-scroll-bar = true
+draw-bold-text-with-light-colors = true
+
+# A custom palette is used instead of `theme` / `adaptive-theme` because a
+# named theme overrides every value in [colors].
+[colors]
+background = "#070812"
+foreground = "#DDF6FF"
+
+# ANSI colors — saturated, but separated enough for code and logs.
+black = "#151528"
+red = "#FF3B81"
+green = "#39FF88"
+yellow = "#FFE66D"
+blue = "#00A8FF"
+magenta = "#FF2BD6"
+cyan = "#00F0FF"
+white = "#CBEFFF"
+
+# Cursor, chrome, search, hints, and selection.
+cursor = "#F8FF00"
+vi-cursor = "#FF2BD6"
+tabs = "#7580A3"
+tabs-active = "#00F0FF"
+bar = "#0B0C1A"
+split = "#FF2BD6"
+search-match-background = "#00F0FF"
+search-match-foreground = "#070812"
+search-focused-match-background = "#FF2BD6"
+search-focused-match-foreground = "#070812"
+hint-foreground = "#070812"
+hint-background = "#F8FF00"
+selection-foreground = "#070812"
+selection-background = "#00F0FF"
+
+# Dim ANSI colors.
+dim-foreground = "#91A7BA"
+dim-black = "#0D0E19"
+dim-red = "#A82B59"
+dim-green = "#239F59"
+dim-yellow = "#A89549"
+dim-blue = "#006EA8"
+dim-magenta = "#A71C8B"
+dim-cyan = "#009BA6"
+dim-white = "#8299A6"
+
+# Bright ANSI colors (also used for bold text).
+light-foreground = "#FFFFFF"
+light-black = "#566078"
+light-red = "#FF6BA3"
+light-green = "#72FFAB"
+light-yellow = "#FFF38F"
+light-blue = "#55C7FF"
+light-magenta = "#FF70E5"
+light-cyan = "#6BFAFF"
+light-white = "#FFFFFF"
+
+[window]
+width = 1180
+height = 760
+mode = "Maximized"
+opacity = 1.0
+opacity-cells = false
+blur = false
+decorations = "Enabled"
+windows-corner-preference = "Round"
+
+[fonts]
+family = "JetBrainsMono Nerd Font"
+size = 14
+hinting = true
+use-drawable-chars = true
+features = ["ss19", "ss20"]
+
+[cursor]
+shape = "block"
+blinking = true
+blinking-interval = 500
+
+[effects]
+trail-cursor = true
+# Broken in Rio 0.4.9 on WGPU 30 (shader validation panic).
+custom-mouse-cursor = false
+
+[navigation]
+mode = "Tab"
+use-split = true
+unfocused-split-opacity = 0.85
+unfocused-split-fill = "#16001F"
+hide-if-single = false
+current-working-directory = true
+
+[panel]
+padding = [6, 8]
+border-width = 1.5
+border-radius = 8.0
+row-gap = 4
+column-gap = 4
+
+[renderer]
+backend = "Webgpu"
+strategy = "events"
+disable-occluded-render = true
+target-fps = 120
+# Retain the local software adapter preference until the GPU configuration is tested.
+use-cpu = true
+# Optional arcade mode. Uncomment to add a real RetroArch CRT shader:
+# filters = ["NewPixieCrt"]
+
+[scroll]
+multiplier = 4.0
+divider = 1.0
+
+[shell]
+# Default Windows MSI path. Set program to a verified pwsh.exe on custom installs.
+program = 'C:\Program Files\PowerShell\7\pwsh.exe'
+args = ["-NoLogo", "-NoExit", "-Command", "$rioHome = if ($env:RIO_CONFIG_HOME) { $env:RIO_CONFIG_HOME } else { Join-Path $env:LOCALAPPDATA 'rio' }; $startup = Join-Path $rioHome 'shell-init.ps1'; if (Test-Path -LiteralPath $startup -PathType Leaf) { & $startup }"]
+
+[title]
+content = "◈ {{ TITLE || RELATIVE_PATH }}"
+placeholder = "◈ RIO // NEON CITY"
+
+[hints]
+alphabet = "jfkdlsahgurieowpq"
+# Rio's built-in Windows URL rule supplies Ctrl+Shift+O and Alt+click.
+
+[keyboard]
+disable-ctlseqs-alt = false
+ime-cursor-positioning = true
+
+[bell]
+audio = false
+visual = false
+
+[editor]
+program = "zed.exe"
+args = []
+
+# WezTerm-style tab and pane controls.
+[bindings]
+keys = [
+  # Ctrl+G opens the command guide in whichever pane is focused.
+  { key = "g", with = "control", esc = "rio-cheats\r" },
+  { key = "p", with = "control | shift", action = "OpenCommandPalette" },
+  { key = "t", with = "control | shift", action = "CreateTab" },
+  { key = "w", with = "control | shift", action = "CloseTab" },
+  { key = "x", with = "control | shift", action = "CloseSplitOrTab" },
+  { key = "q", with = "control | shift", action = "Quit" },
+
+  { key = "1", with = "alt", action = "SelectTab(0)" },
+  { key = "2", with = "alt", action = "SelectTab(1)" },
+  { key = "3", with = "alt", action = "SelectTab(2)" },
+  { key = "4", with = "alt", action = "SelectTab(3)" },
+  { key = "5", with = "alt", action = "SelectTab(4)" },
+  { key = "6", with = "alt", action = "SelectTab(5)" },
+  { key = "7", with = "alt", action = "SelectTab(6)" },
+  { key = "8", with = "alt", action = "SelectTab(7)" },
+
+  { key = "\\", with = "alt", action = "SplitRight" },
+  { key = "-", with = "alt", action = "SplitDown" },
+
+  # Rio only exposes previous/next pane focus, so the WezTerm hjkl layout
+  # becomes linear traversal while retaining the same muscle-memory keys.
+  { key = "h", with = "alt", action = "SelectPrevSplit" },
+  { key = "k", with = "alt", action = "SelectPrevSplit" },
+  { key = "j", with = "alt", action = "SelectNextSplit" },
+  { key = "l", with = "alt", action = "SelectNextSplit" },
+
+  { key = "left", with = "alt | shift", action = "MoveDividerLeft" },
+  { key = "right", with = "alt | shift", action = "MoveDividerRight" },
+  { key = "up", with = "alt | shift", action = "MoveDividerUp" },
+  { key = "down", with = "alt | shift", action = "MoveDividerDown" },
+]
+
+[developer]
+log-level = "WARN"
+enable-log-file = true

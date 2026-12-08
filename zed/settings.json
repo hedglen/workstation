@@ -68,7 +68,7 @@
 
   // Windows shell and terminal
   "terminal": {
-    "shell": { "program": "pwsh" },
+    "shell": { "program": "C:\\Program Files\\PowerShell\\7\\pwsh.exe" },
     "font_family": "CaskaydiaCove Nerd Font",
     "font_fallbacks": ["Cascadia Code", "Consolas"],
     "font_size": 13,
