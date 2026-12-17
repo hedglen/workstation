@@ -4,7 +4,6 @@ shader-cache/
 screenshots/
 watch_later/
 cache/
-volume.conf
 favorites.txt
 window-state.json
 bookmarker.json
@@ -12,3 +11,5 @@ ab-loops.json
 private-folders.txt
 *.bak
 *.log
+# Dated backups of retired config pieces; kept on this PC only.
+_archive/

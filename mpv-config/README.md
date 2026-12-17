@@ -31,7 +31,7 @@ A `portable_config` folder beside `mpv.exe` overrides AppData. Keep none.
 
 ## Machine-only files (gitignored)
 
-mpv writes these at runtime: `shader-cache/`, `screenshots/`, `watch_later/`, `volume.conf`,
+mpv writes these at runtime: `shader-cache/`, `screenshots/`, `watch_later/`,
 `window-state.json`, `bookmarker.json`, `ab-loops.json`, `favorites.txt`.
 
 `private-folders.txt` lists folders that get no watch history or resume data, one path per

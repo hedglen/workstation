@@ -45,10 +45,16 @@ if ($Apply) {
 }
 
 if ($Verify) {
-    $mpv = Get-Command mpv -ErrorAction SilentlyContinue
-    if (-not $mpv) { throw 'mpv is not on PATH.' }
+    # mpv is usually not on PATH here; fall back to the installer's location.
+    $mpvExe = (Get-Command mpv -ErrorAction SilentlyContinue).Source
+    if (-not $mpvExe) {
+        $default = Join-Path $env:ProgramFiles 'MPV Player\mpv.exe'
+        if (Test-Path -LiteralPath $default) { $mpvExe = $default }
+    }
+    if (-not $mpvExe) { throw 'mpv.exe not found on PATH or in Program Files\MPV Player.' }
     $log = Join-Path $env:TEMP "mpv-verify-$PID.log"
-    & $mpv.Source --idle=no --vo=null --ao=null --frames=1 --log-file="$log" 'av://lavfi:testsrc=duration=1' 2>&1 | Out-Null
+    # keep-open=no: mpv.conf sets keep-open=yes, which would leave this test running forever.
+    & $mpvExe --idle=no --keep-open=no --vo=null --ao=null --frames=1 --log-file="$log" 'av://lavfi:testsrc=duration=1' 2>&1 | Out-Null
     $line = Select-String -LiteralPath $log -Pattern 'Reading config file .*mpv\.conf' | Select-Object -First 1
     Remove-Item -LiteralPath $log -ErrorAction SilentlyContinue
     if (-not $line) { throw 'mpv did not report reading an mpv.conf.' }
