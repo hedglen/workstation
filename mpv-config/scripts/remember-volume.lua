@@ -7,10 +7,7 @@ local function restore()
     f:close()
     local vol = tonumber(s:match("volume=([%d%.]+)"))
     local mute = s:match("mute=(%a+)")
-    if vol then
-        local max_volume = mp.get_property_number("options/volume-max", 200)
-        mp.set_property_number("volume", math.min(max_volume, math.max(0, vol)))
-    end
+    if vol then mp.set_property_number("volume", math.min(mp.get_property_number("volume-max", 100), math.max(0, vol))) end
     if mute == "yes" or mute == "no" then mp.set_property("mute", mute) end
 end
 local function save()

@@ -1,0 +1,112 @@
+--- a/modernz.lua
++++ b/modernz.lua
+@@ -155,7 +155,8 @@
+     thumbnail_box_outline = "#404040",     -- color of the border outline for thumbnail box
+     nibble_color = "#FF8232",              -- color of chapter nibbles on the seekbar
+     nibble_current_color = "#FFFFFF",      -- color of the current chapter nibble on the seekbar
+-    ab_loop_color = "#2596be",             -- color of the A/B loop range on the seekbar
++    ab_loop_color = "#2596be",
++    bookmark_color = "#FFC857",            -- Local patch: color of bookmark marks on the seekbar (from bookmarker-menu.lua)             -- color of the A/B loop range on the seekbar
+ 
+     osc_fade_strength = 100,               -- strength of the OSC background fade (0 to disable)
+     fade_blur_strength = 100,              -- blur strength for the OSC alpha fade. caution: high values can take a lot of CPU time to render
+@@ -1449,6 +1450,47 @@
+     elem_ass:rect_cw(ax, slider_lo.gap, bx, elem_geo.h - slider_lo.gap)
+ end
+ 
++-- Local patch: bookmark marks on the seekbar. bookmarker-menu.lua publishes the
++-- playing file's bookmarks as user-data/bookmarks = {{time = seconds, name = text}, ...}.
++local function draw_bookmark_marks(element, elem_ass)
++    if element.name ~= "seekbar" then return end
++    local marks = state.bookmarks
++    if not marks or #marks == 0 or not state.duration or state.duration <= 0 then return end
++    local slider_lo = element.layout.slider
++    local elem_geo = element.layout.geometry
++    local top = math.max(0, slider_lo.gap - 9)
++    begin_draw_layer(element, elem_ass, user_opts.bookmark_color)
++    for _, mark in ipairs(marks) do
++        local t = tonumber(mark.time)
++        if t and t >= 0 and t <= state.duration then
++            local x = get_slider_ele_pos_for(element, t / state.duration * 100)
++            -- a small pin above the bar, and a tick through it
++            elem_ass:move_to(x - 5, top)
++            elem_ass:line_to(x + 5, top)
++            elem_ass:line_to(x, slider_lo.gap - 1)
++            elem_ass:rect_cw(x - 1, slider_lo.gap - 2, x + 1, elem_geo.h - slider_lo.gap + 2)
++        end
++    end
++end
++
++-- Local patch: the bookmark within a few pixels of a seekbar position (in percent), if any
++local function bookmark_near(pos)
++    local marks = state.bookmarks
++    if not marks or #marks == 0 or not state.duration or state.duration <= 0 then return nil end
++    local seekbar = elements["seekbar"]
++    local w = seekbar and seekbar.layout and seekbar.layout.geometry and seekbar.layout.geometry.w or 1000
++    local tolerance = 6 / math.max(w, 1) * 100
++    local best, best_d
++    for _, mark in ipairs(marks) do
++        local t = tonumber(mark.time)
++        if t then
++            local d = math.abs(t / state.duration * 100 - pos)
++            if d <= tolerance and (best_d == nil or d < best_d) then best, best_d = mark, d end
++        end
++    end
++    return best
++end
++
+ local function draw_seekbar_nibbles(element, elem_ass)
+     local slider_lo = element.layout.slider
+     local elem_geo = element.layout.geometry
+@@ -1650,6 +1692,7 @@
+                 draw_seekbar_progress(element, elem_ass)
+                 draw_seekbar_ranges(element, elem_ass, handle_x, handle_radius)
+                 draw_ab_loop_range(element, elem_ass)
++                draw_bookmark_marks(element, elem_ass) -- Local patch
+                 draw_seekbar_handle(element, elem_ass, handle_x, handle_radius, anim_override, is_active) -- draw handle on top of progress
+ 
+                 elem_ass:draw_stop()
+@@ -3511,7 +3554,15 @@
+         return mp.get_property_number("percent-pos")
+     end
+     ne.slider.tooltipF = function (pos)
+-        if state.duration ~= nil and pos ~= nil then return format_time(state.duration * (pos / 100)) end
++        if state.duration ~= nil and pos ~= nil then
++            -- Local patch: over a bookmark mark, show the bookmark's own time and name
++            local mark = bookmark_near(pos)
++            if mark then
++                local name = tostring(mark.name or ""):gsub("[{}\\]", "")
++                return format_time(tonumber(mark.time)) .. "  \226\128\162  " .. (name ~= "" and name or "Bookmark")
++            end
++            return format_time(state.duration * (pos / 100))
++        end
+         return ""
+     end
+     ne.slider.seekRangesF = build_cache_seek_ranges
+@@ -3535,7 +3586,13 @@
+         element.state.mbtnleft = true
+         element.state.was_paused = mp.get_property_bool("pause")
+         state.playing_and_seeking = false
+-        mp.commandv("seek", get_slider_value(element), "absolute-percent+exact")
++        -- Local patch: a click on a bookmark mark jumps exactly to the bookmark
++        local mark = bookmark_near(get_slider_value(element))
++        if mark and tonumber(mark.time) then
++            mp.commandv("seek", tonumber(mark.time), "absolute+exact")
++        else
++            mp.commandv("seek", get_slider_value(element), "absolute-percent+exact")
++        end
+     end
+     ne.eventresponder["shift+mbtn_left_down"] = function (element)
+         element.state.mbtnleft = true
+@@ -4244,6 +4301,11 @@
+ end
+ mp.observe_property("loop-file", "native", update_loop_state)
+ mp.observe_property("loop-playlist", "native", update_loop_state)
++-- Local patch: bookmark marks on the seekbar (published by bookmarker-menu.lua)
++mp.observe_property("user-data/bookmarks", "native", function(_, value)
++    state.bookmarks = type(value) == "table" and value or {}
++    request_tick()
++end)
+ mp.observe_property("sub-pos", "native", function(_, value)
+     if value == nil then return end
+     if state.osc_adjusted_subpos == nil or value ~= state.osc_adjusted_subpos then

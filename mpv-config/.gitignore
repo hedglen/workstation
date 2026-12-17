@@ -1,6 +1,14 @@
-# Local mpv runtime data, not part of the reproducible configuration
-favorites.txt
-volume.conf
-watch_later/
+# Local mpv runtime data and machine-only settings. This folder is the live
+# config (AppData\Roaming\mpv is a junction to it), so mpv writes these here.
+shader-cache/
 screenshots/
+watch_later/
 cache/
+volume.conf
+favorites.txt
+window-state.json
+bookmarker.json
+ab-loops.json
+private-folders.txt
+*.bak
+*.log

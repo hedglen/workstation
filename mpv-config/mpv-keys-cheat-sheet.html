@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mpv key cheat sheet</title>
+<meta name="claude:search" content="A large-print cheat sheet of keyboard, mouse and side-button shortcuts for the mpv video player. Keys are grouped by job: playback, volume, subtitles, loops, bookmarks, playlist, picture and window. Dark keycaps on a deep background with magenta highlights, and it prints cleanly on white paper.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101018);--ink:light-dark(#15151d,#f2f0f6);--soft:light-dark(#55526a,#b7b2c6);--card:light-dark(#f6f3f8,#191924);--line:light-dark(#e3dbe7,#2a2a3a);--key:light-dark(#ffffff,#24243a);--keyb:light-dark(#b9b0c2,#4a4a66);--acc:light-dark(#a3239a,#df62d5);--warn:light-dark(#b3261e,#ff6b62)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:19px/1.45 "Atkinson Hyperlegible",Verdana,Arial,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0 0 10px}
+h2{font-size:28px;line-height:1.1;margin:0 0 14px;color:var(--acc)}
+p{margin:0}
+.lead{color:var(--soft);font-size:19px;max-width:62ch}
+.top{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(20px,4vw,48px);align-items:start}
+.alert{margin-top:22px;border:3px solid var(--warn);border-radius:14px;padding:16px 18px;font-size:21px}
+.alert b{color:var(--warn)}
+.alert p+p{margin-top:8px;font-size:18px;color:var(--soft)}
+.mouse{margin-top:18px;display:grid;gap:8px;font-size:19px}
+.mouse div{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+kbd{display:inline-block;font:700 18px/1 "Atkinson Hyperlegible",Verdana,sans-serif;padding:8px 11px 7px;border:2px solid var(--keyb);border-bottom-width:4px;border-radius:9px;background:var(--key);color:var(--ink);white-space:nowrap;margin:2px 0}
+.plus{color:var(--soft);font-weight:700;margin:0 3px}
+.or{color:var(--soft);font-size:16px;margin:0 6px}
+.pad{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:18px}
+.pad h2{margin-bottom:4px}
+.pad .sub{color:var(--soft);font-size:16px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.btn{background:var(--key);border:2px solid var(--keyb);border-bottom-width:5px;border-radius:14px;padding:10px 10px 9px;min-height:92px;display:flex;flex-direction:column;gap:4px}
+.btn .n{font-weight:700;font-size:24px;line-height:1;color:var(--acc)}
+.btn .d{font-weight:700;font-size:17px;line-height:1.2}
+.btn .x{font-size:14px;color:var(--soft);line-height:1.25}
+.groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+section.g{background:var(--card);border:2px solid var(--line);border-radius:18px;padding:20px 20px 12px;break-inside:avoid}
+.row{display:grid;grid-template-columns:minmax(0,11em) minmax(0,1fr);gap:6px 16px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.row .k{display:flex;flex-wrap:wrap;align-items:center}
+.row .w{font-size:19px}
+.row .w small{display:block;color:var(--soft);font-size:16px;line-height:1.3}
+.wide{grid-column:1/-1}
+.foot{color:var(--soft);font-size:16px}
+@media(max-width:860px){.top,.groups{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.row{grid-template-columns:minmax(0,1fr)}.btn{min-height:84px}}
+@media print{
+  :root{color-scheme:light;--bg:#fff;--ink:#000;--soft:#444;--card:#fff;--line:#bbb;--key:#fff;--keyb:#777;--acc:#7a1a73;--warn:#a00}
+  body{font-size:15px}.band{padding:10px 0}kbd{font-size:14px;padding:5px 8px}
+  h1{font-size:32px}h2{font-size:21px}.btn{min-height:70px}.btn .d{font-size:15px}
+  .row .w{font-size:15px}.row{padding:5px 0}section.g,.pad{padding:12px;break-inside:avoid}
+  .groups{gap:12px}.top{grid-template-columns:1.1fr 1fr}.groups{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap top">
+  <div>
+    <h1>mpv keys</h1>
+    <p class="lead">The shortcuts that matter in your setup, in plain words. Letters are lower case unless shown with Shift.</p>
+    <div class="alert"><b>Careful: <kbd>Space</kbd> quits mpv.</b> It does not pause.
+      <p>To pause or play, left-click the video, or press Scimitar button 10 to pause and hide the window.</p></div>
+    <div class="mouse" id="mouse"></div>
+  </div>
+  <div class="pad">
+    <h2>Scimitar side buttons</h2>
+    <p class="sub">Laid out as they sit on the mouse. Works with Num Lock on or off.</p>
+    <div class="grid" id="pad"></div>
+  </div>
+</div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap groups" id="groups"></div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap foot">
+  <p>Built from your own mpv settings on 16 Dec 2026. Volume, window size and position are remembered between sessions automatically. Files in your private folder never save bookmarks, history or resume points.</p>
+</div></div>
+
+<script>
+{
+const K=s=>s.split(' | ').map(alt=>alt.split('+').map(k=>`<kbd>${k}</kbd>`).join('<span class="plus">+</span>')).join('<span class="or">or</span>');
+const mouse=[
+  ['Left click','Pause or play'],
+  ['Double click','Fullscreen on or off'],
+  ['Right click','mpv menu'],
+  ['Middle click','Quit'],
+  ['Scroll wheel','Volume up or down']
+];
+document.getElementById('mouse').innerHTML=mouse.map(([k,w])=>`<div><kbd>${k}</kbd><span>${w}</span></div>`).join('');
+
+const pad=[
+  [1,'Fullscreen',''],
+  [2,'Previous file','Ctrl + button: previous chapter'],
+  [3,'Next file','Ctrl + button: next chapter'],
+  [4,'Open favorites','Ctrl: add this file. Alt: remove one'],
+  [5,'Back one frame',''],
+  [6,'Forward one frame',''],
+  [7,'Mute',''],
+  [8,'Clear A-B loop',''],
+  [9,'Loop start (A)',''],
+  [10,'Pause and hide window','Same as the Insert key'],
+  [11,'Repeat: off, file, playlist','Same as F10'],
+  [12,'Loop end (B)','With no A set, loops from the start']
+];
+document.getElementById('pad').innerHTML=pad.map(([n,d,x])=>`<div class="btn"><span class="n">${n}</span><span class="d">${d}</span>${x?`<span class="x">${x}</span>`:''}</div>`).join('');
+
+const groups=[
+ ['Playback',[
+  ['Left | Right','Jump back or ahead 5 seconds'],
+  ['Shift+Left | Shift+Right','Jump 1 minute'],
+  ['Ctrl+Left | Ctrl+Right','Jump 5 minutes'],
+  [', | .','Back or forward one frame'],
+  ['[ | ]','Slower or faster'],
+  ['Backspace','Back to normal speed'],
+  ['Space | q','Quit mpv','Middle click quits too']
+ ]],
+ ['Volume and audio',[
+  ['Up | Down','Volume up or down a little','Scroll wheel and 9 / 0 do the same'],
+  ['Ctrl+Up | Ctrl+Down','Volume up or down a lot'],
+  ['m','Mute on or off'],
+  ['a | Shift+A','Next or previous audio language'],
+  ['Ctrl+D','Dialogue boost on or off','Makes quiet voices easier to hear'],
+  ['Ctrl+A','Exclusive audio on or off','Exclusive is bit-perfect; off lets other apps play sound too'],
+  ['x | Shift+X','Audio earlier or later','Ctrl+X puts it back to normal']
+ ]],
+ ['Subtitles',[
+  ['Ctrl+W','Make subtitles with Whisper','Works offline. Loads the saved subtitles if they already exist. Press again to cancel'],
+  ['Ctrl+Shift+W','Make Whisper subtitles again','Replaces the old file'],
+  ['Ctrl+E','Full English subtitles on or off','Normally only forced (foreign-speech) English shows'],
+  ['s | Shift+S','Next or previous subtitle track'],
+  ['v','Show or hide subtitles'],
+  ['z | Shift+Z','Subtitles earlier or later','Ctrl+Z puts them back to normal']
+ ]],
+ ['Loops and repeat',[
+  ['F10','Repeat: off, then this file, then the playlist','Scimitar button 11'],
+  ['Scimitar 9','Mark loop start (A)'],
+  ['Scimitar 12','Mark loop end (B)','Playback now loops between A and B'],
+  ['Scimitar 8','Clear the A-B loop']
+ ]],
+ ['Bookmarks',[
+  ['F4','Quick-save a bookmark here'],
+  ['Shift+F4','Jump to the quick bookmark'],
+  ['F5','Open the bookmark list','Up / Down to pick, Enter to jump, s to add, r to rename, Delete to remove, Esc to close']
+ ]],
+ ['Playlist and chapters',[
+  ['Page Up | Page Down','Previous or next file'],
+  ['F1','Show the playlist'],
+  ['F3','Pick a chapter'],
+  ['F2','List audio and subtitle tracks']
+ ]],
+ ['Picture and quality',[
+  ['Ctrl+F8','Quality: auto or best (reference)'],
+  ['Ctrl+F9','Quality: step through auto, reference, restoration, performance','Your choice stays for the rest of the playlist'],
+  ['F12','Screenshot with subtitles'],
+  ['Ctrl+Shift+S','Screenshot of the video only'],
+  ['i','Playback info on or off','Shift+I shows the detailed page']
+ ]],
+ ['Window',[
+  ['f | Alt+Enter','Fullscreen on or off'],
+  ['Esc','Leave fullscreen'],
+  ['k','Keep window on top of others'],
+  ['Insert','Pause and hide the window','Scimitar button 10']
+ ]],
+ ['On-screen control bar',[
+  ['Loop icon','Click: next repeat mode. Right-click: go back one'],
+  ['Subtitle icon','Click: subtitles on or off. Right-click: next track'],
+  ['Volume icon','Click: mute. Right-click: pick speakers or headphones. Scroll: volume'],
+  ['Audio icon','Click: pick audio language'],
+  ['Play button','Right-click: repeat this file'],
+  ['Prev / Next file','Right-click: pick from the playlist'],
+  ['Fullscreen icon','Right-click: maximize the window']
+ ],true]
+];
+const row=([k,w,s])=>`<div class="row"><div class="k">${K(k)}</div><div class="w">${w}${s?`<small>${s}</small>`:''}</div></div>`;
+document.getElementById('groups').innerHTML=groups.map(([h,rows,wide])=>`<section class="g${wide?' wide':''}"><h2>${h}</h2>${rows.map(row).join('')}</section>`).join('');
+}
+</script>
+</body>
+</html>
